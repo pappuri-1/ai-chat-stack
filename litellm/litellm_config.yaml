@@ -1,0 +1,43 @@
+# LiteLLM proxy config
+# ------------------------------------------------------------------------------
+# LiteLLM acts as the routing layer between the FastAPI backend and our agent
+# containers. The backend always asks for `model: "<name>"` using the standard
+# OpenAI chat-completions API; LiteLLM looks the name up in `model_list` below
+# and forwards the call to the matching `api_base`.
+#
+# Each agent container speaks the OpenAI chat-completions shape on its own
+# `/chat/completions` endpoint, so from LiteLLM's perspective they look like
+# OpenAI-compatible providers — hence the `openai/<name>` prefix and the
+# dummy api_key (the agents don't check it; they just call Anthropic with
+# their own ANTHROPIC_API_KEY env var).
+#
+# Adding a new agent: spin up another FastAPI service on the shared docker
+# network exposing /chat/completions, then add a third entry here. No code
+# changes needed in the backend or in any other agent.
+# ------------------------------------------------------------------------------
+
+model_list:
+  # Entry-point agent. The backend calls this model name; this agent then
+  # internally calls deal-finder over HTTP (A2A handoff, not via LiteLLM).
+  - model_name: game-recommender
+    litellm_params:
+      model: openai/game-recommender
+      api_base: http://game-recommender:8000
+      api_key: dummy
+
+  # Second-hop agent. Currently only invoked by game-recommender directly,
+  # but registering it here also lets you test it standalone via LiteLLM.
+  - model_name: deal-finder
+    litellm_params:
+      model: openai/deal-finder
+      api_base: http://deal-finder:8000
+      api_key: dummy
+
+litellm_settings:
+  # Silently drop OpenAI params our agents don't understand (temperature,
+  # top_p, etc.) instead of erroring — keeps the proxy permissive.
+  drop_params: true
+
+general_settings:
+  # Master key is read from the LITELLM_MASTER_KEY env var at startup.
+  master_key: os.environ/LITELLM_MASTER_KEY

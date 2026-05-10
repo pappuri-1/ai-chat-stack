@@ -1,0 +1,67 @@
+services:
+  frontend:
+    build: ./frontend
+    container_name: ai-chat-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - ai-chat-net
+
+  backend:
+    build: ./backend
+    container_name: ai-chat-backend
+    ports:
+      - "8000:8000"
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
+    depends_on:
+      - litellm
+    networks:
+      - ai-chat-net
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: ai-chat-litellm
+    ports:
+      - "4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    volumes:
+      - ./litellm/litellm_config.yaml:/app/config.yaml:ro
+    command: --config /app/config.yaml --port 4000
+    depends_on:
+      - game-recommender
+      - deal-finder
+    networks:
+      - ai-chat-net
+
+  game-recommender:
+    build: ./agents/game-recommender
+    container_name: ai-chat-game-recommender
+    ports:
+      - "8001:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DEAL_FINDER_URL: http://ai-chat-deal-finder:8000
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-4-7}
+    networks:
+      - ai-chat-net
+
+  deal-finder:
+    build: ./agents/deal-finder
+    container_name: ai-chat-deal-finder
+    ports:
+      - "8002:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-4-7}
+    networks:
+      - ai-chat-net
+
+networks:
+  ai-chat-net:
+    driver: bridge
