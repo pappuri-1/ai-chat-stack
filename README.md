@@ -1,4 +1,4 @@
-# ai-chat-stack
+# ai-game-recommender
 
 A multi-service AI chat application demonstrating an **A2A (agent-to-agent) workflow**: one agent recommends games based on the user's mood and preferences, then hands its output to a second agent that finds the best prices and deals. Both agents run as isolated containers and communicate over HTTP.
 
